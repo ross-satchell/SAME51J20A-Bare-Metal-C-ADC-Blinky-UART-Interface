@@ -6,11 +6,9 @@
  *
  *  - Red LED D6 (PB23) blinks from TC2 interrupts, 50 % duty.
  *  - Pot on PB04 (ADC1/AIN6) is sampled at 100 Hz, 16x averaged.
- *  - RELATIVE control: pot above mid-scale speeds the blink up, below
- *    slows it down, a dead band around mid-scale holds the rate.
- *    The rate of change is LINEAR: each 10 ms step adds or subtracts a
- *    fixed number of ms (scaled by pot deflection), so 50->100 ms takes
- *    as long as 950->1000 ms.
+ *  - ABSOLUTE linear control: the pot position sets the delay directly.
+ *    0 mV -> max_ms (slowest), 3300 mV -> min_ms (fastest), straight line
+ *    in between. "invert" swaps the ends.
  *  - ADC reading and delay are reported on SERCOM3 (PA22 TX) only when
  *    they change, rate-limited by the "report" interval.
  *  - Commands are received on PA23 (RX). Type "help".
@@ -30,18 +28,12 @@
 
 /* --- Control tuning --------------------------------------------------- */
 #define ADC_PERIOD_MS       10U         /* 100 Hz sample / control rate      */
-#define ADC_MID             2048
-#define ADC_DEADBAND        205         /* +/-5 % of full scale (~165 mV)    */
-#define ADC_SPAN            (2048 - ADC_DEADBAND)
 
-/* At full pot deflection the delay sweeps the whole min..max range in
- * SWEEP_STEPS control steps: 200 x 10 ms = ~2 s. With the default 50..1000
- * range that is 4.75 ms per step. Smaller deflections scale the step
- * linearly down to zero at the dead band edge. */
-#define SWEEP_STEPS         200U
-
-/* --- Reporting --------------------------------------------------------- */
-#define ADC_REPORT_HYST     4U          /* counts: ignore LSB noise          */
+/* Hysteresis, in ADC counts (4 counts ~ 3.2 mV ~ 0.9 ms of delay with the
+ * default range). The value driving the delay only follows the ADC once
+ * it has moved this far, so LSB noise cannot jitter the LED period or
+ * trigger reports while the pot is still. Also used for reporting. */
+#define ADC_HYST            4U
 
 app_t g_app =
 {
@@ -96,43 +88,29 @@ void app_print_report(void)
  * ------------------------------------------------------------------------- */
 static void control_step(uint16_t raw)
 {
-    int32_t  dev = (int32_t)raw - ADC_MID;
-    uint32_t mag;
-    uint32_t step_max_us;
-    uint32_t step_ns;
+    static bool     s_init = false;
+    static uint16_t s_ctrl;         /* hysteresis-filtered ADC value */
+    uint32_t x;
+    uint32_t span_ms;
+    uint32_t delay_10us;
 
-    if (g_app.invert)
+    if (!s_init || ((raw > s_ctrl) ? (raw - s_ctrl) : (s_ctrl - raw)) >= ADC_HYST)
     {
-        dev = -dev;
+        s_ctrl = raw;
+        s_init = true;
     }
 
-    mag = (uint32_t)((dev < 0) ? -dev : dev);
-    if (mag <= (uint32_t)ADC_DEADBAND)
-    {
-        return;                                 /* dead band: hold rate */
-    }
-    mag -= (uint32_t)ADC_DEADBAND;
-    if (mag > (uint32_t)ADC_SPAN)
-    {
-        mag = (uint32_t)ADC_SPAN;
-    }
+    /* x = 0 at the fast end, ADC_FULL_SCALE at the slow end */
+    x = g_app.invert ? s_ctrl : (ADC_FULL_SCALE - s_ctrl);
 
-    /* Additive update = linear integration. Worked in us so every
-     * intermediate fits 32 bits: max 6985 us x 1843 = 12.9e6. */
-    step_max_us = ((g_app.max_ms - g_app.min_ms) * 1000UL) / SWEEP_STEPS;
-    step_ns     = ((step_max_us * mag) / (uint32_t)ADC_SPAN) * 1000UL;
+    /* delay = min + (max - min) * x / 4095
+     * Worked in 10 us units so it fits 32 bits with no 64-bit division:
+     * max 1397 ms x 4095 x 100 = 5.7e8. Recomputed every step, so min, max
+     * and invert changes take effect immediately. */
+    span_ms    = g_app.max_ms - g_app.min_ms;
+    delay_10us = (span_ms * x * 100UL) / ADC_FULL_SCALE;
 
-    if (dev > 0)
-    {
-        /* higher voltage: faster. Guard the unsigned subtraction; the
-         * clamp in app_apply_delay() lifts it back up to min_ms. */
-        g_app.delay_ns = (g_app.delay_ns > step_ns) ? (g_app.delay_ns - step_ns) : 0U;
-    }
-    else
-    {
-        g_app.delay_ns += step_ns;              /* lower voltage: slower  */
-    }
-
+    g_app.delay_ns = (g_app.min_ms * 1000000UL) + (delay_10us * 10000UL);
     app_apply_delay();
 }
 
@@ -178,7 +156,7 @@ static void report_task(uint32_t now)
     adc_diff = (g_app.adc_raw > s_last_adc) ? (uint16_t)(g_app.adc_raw - s_last_adc)
                                             : (uint16_t)(s_last_adc - g_app.adc_raw);
 
-    if (s_first || (adc_diff >= ADC_REPORT_HYST) || (delay_ms != s_last_delay))
+    if (s_first || (adc_diff >= ADC_HYST) || (delay_ms != s_last_delay))
     {
         app_print_report();
         s_first      = false;

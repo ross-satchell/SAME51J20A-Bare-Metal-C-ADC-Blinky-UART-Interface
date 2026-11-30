@@ -26,8 +26,7 @@ typedef enum
 typedef struct
 {
     app_mode_t      mode;
-    uint32_t        delay_ns;       /* LED half-period. ns so the log-rate
-                                       integrator has enough resolution    */
+    uint32_t        delay_ns;       /* LED half-period, ns (max 1.398e9)   */
     uint32_t        min_ms;
     uint32_t        max_ms;
     bool            invert;         /* false: higher voltage = faster      */
