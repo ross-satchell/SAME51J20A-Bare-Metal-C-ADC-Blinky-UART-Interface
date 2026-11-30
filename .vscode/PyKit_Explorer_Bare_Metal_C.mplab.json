@@ -1,0 +1,51 @@
+{
+    "version": "1.10",
+    "configurations": [
+        {
+            "name": "default",
+            "id": "conf1",
+            "device": "ATSAME51J20A",
+            "imagePath": "./out/PyKit_Explorer_Bare_Metal_C/default.elf",
+            "packs": [
+                {
+                    "name": "SAME51_DFP",
+                    "vendor": "Microchip",
+                    "version": "3.10.289"
+                },
+                {
+                    "name": "CMSIS",
+                    "vendor": "ARM",
+                    "version": "6.4.0"
+                }
+            ],
+            "fileSet": "default",
+            "toolchain": "default-ARM-GCC"
+        }
+    ],
+    "propertyGroups": [
+        {
+            "name": "default-ARM-GCC",
+            "type": "toolchain",
+            "provider": "microchip.toolchains:arm-gcc@6.3.1",
+            "properties": {}
+        }
+    ],
+    "fileSets": [
+        {
+            "name": "default",
+            "files": [
+                {
+                    "include": "**/*",
+                    "exclude": [
+                        "**/@(build|_build|out|cmake|.vscode)/**/*",
+                        "same51j20a_sram.ld",
+                        "same51j20a_qspi.ld",
+                        "same51j20a_hsram_etb.ld",
+                        "same51j20a_hsram_ret1.ld",
+                        "same51j20a_bkupram.ld"
+                    ]
+                }
+            ]
+        }
+    ]
+}

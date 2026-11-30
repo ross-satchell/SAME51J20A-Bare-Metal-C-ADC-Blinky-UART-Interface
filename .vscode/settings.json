@@ -1,0 +1,12 @@
+{
+    "terminal.integrated.stickyScroll.enabled": false,
+    "mplab.clangd.compileCommandsDir": "${workspaceFolder}/_build/PyKit_Explorer_Bare_Metal_C/default",
+    "cmake.sourceDirectory": "${workspaceFolder}/cmake/PyKit_Explorer_Bare_Metal_C/default",
+    "memory-inspector.debugTypes": [
+        "arm-debugger",
+        "embedded-debug",
+        "gdb",
+        "gdbtarget",
+        "mplab-core-da"
+    ]
+}
