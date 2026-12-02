@@ -1,0 +1,21 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Snap: Start GDB server",
+            "type": "MPLAB-GdbServer",
+            "action": "start",
+            "tool": "Snap",
+            "device": "ATSAME51J20A",
+            "port": 3333,
+            "problemMatcher": []
+        },
+        {
+            "label": "Snap: Stop GDB server",
+            "type": "MPLAB-GdbServer",
+            "action": "stop",
+            "port": 3333,
+            "problemMatcher": []
+        }
+    ]
+}
